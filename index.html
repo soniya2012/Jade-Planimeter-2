@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Jade Planimeter</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="hud-bar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <h1>Jade Planimeter</h1>
+        </div>
+
+        <div class="toolbar" role="toolbar" aria-label="Planimeter controls">
+          <button id="btn-mode-trace" class="btn active" title="Trace freehand contour">
+            Trace
+          </button>
+          <button id="btn-mode-poly" class="btn" title="Click points to build polygon">
+            Polygon
+          </button>
+          <button id="btn-close" class="btn" title="Close current shape">
+            Close Shape
+          </button>
+          <button id="btn-claim" class="btn" title="Save current shape as a territory">
+            Claim Territory
+          </button>
+          <button id="btn-clear" class="btn" title="Clear active shape">
+            Clear
+          </button>
+          <span class="divider" aria-hidden="true"></span>
+          <button id="btn-grid-toggle" class="btn active" title="Toggle grid overlay">
+            Grid
+          </button>
+          <button id="btn-snap-toggle" class="btn" title="Toggle snap to grid">
+            Snap
+          </button>
+          <select id="grid-size-select" class="select" aria-label="Grid spacing">
+            <option value="20">0.5 cm</option>
+            <option value="40" selected>1 cm</option>
+            <option value="80">2 cm</option>
+          </select>
+          <span class="divider" aria-hidden="true"></span>
+          <select id="env-select" class="select" aria-label="Select environment">
+            <option value="garden" selected>Imperial Terrace</option>
+            <option value="grid">Drafting Grid</option>
+          </select>
+          <select id="preset-select" class="select" aria-label="Load preset shape">
+            <option value="">Presets…</option>
+            <option value="square">Square</option>
+            <option value="triangle">Triangle</option>
+            <option value="circle">Circle</option>
+            <option value="lshape">L-Shape</option>
+          </select>
+        </div>
+
+        <div class="readouts" aria-live="polite">
+          <div class="readout">
+            <span class="label">Area</span>
+            <span id="readout-area" class="value">0.00 cm²</span>
+          </div>
+          <div class="readout">
+            <span class="label">Perimeter</span>
+            <span id="readout-perimeter" class="value">0.00 cm</span>
+          </div>
+          <div class="readout">
+            <span class="label">Points</span>
+            <span id="readout-points" class="value">0</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="stage">
+        <canvas id="planimeter-canvas"></canvas>
+        <aside class="territory-panel" aria-label="Territory management">
+          <div class="panel-header">
+            <h2>Territories</h2>
+            <span id="total-area" class="panel-total">0.00 cm²</span>
+          </div>
+          <ul id="territory-list" class="territory-list">
+            <li class="territory-empty">Close a shape and click "Claim Territory".</li>
+          </ul>
+        </aside>
+        <div class="hint" id="hint-text">
+          Drag to trace a closed shape, or switch to Polygon to click vertices.
+        </div>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
