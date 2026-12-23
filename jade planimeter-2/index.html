@@ -61,6 +61,48 @@
           </canvas>
           <div class="canvas-hint" id="canvas-hint">Click to trace a garden area</div>
           <div class="canvas-coords" id="canvas-coords" aria-live="polite">—</div>
+
+          <div class="overlay" id="menu-overlay" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+            <div class="overlay-card">
+              <p class="eyebrow">IMPERIAL SURVEY</p>
+              <h2 id="menu-title">Jade Planimeter</h2>
+              <p class="overlay-desc">Trace ancient garden terraces, avoid cracking stone counterweights, and match each target area using the shoelace formula.</p>
+              <div class="overlay-actions">
+                <button class="button button-primary" id="start-button" type="button">Start Level 1 <span aria-hidden="true">→</span></button>
+                <button class="button button-secondary" id="instructions-button" type="button">Instructions</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overlay" id="instructions-overlay" role="dialog" aria-modal="true" aria-labelledby="instructions-title" hidden>
+            <div class="overlay-card">
+              <p class="eyebrow">HOW TO PLAY</p>
+              <h2 id="instructions-title">Controls & Objectives</h2>
+              <ul class="instructions-list">
+                <li><strong>Click / Enter / Space:</strong> Place a boundary vertex.</li>
+                <li><strong>Arrow / WASD (+ Shift):</strong> Move the jade tracer node smoothly.</li>
+                <li><strong>Scroll wheel / Q & E:</strong> Spin the measuring wheels (or glide along closed edges).</li>
+                <li><strong>P / Esc:</strong> Pause or resume the survey.</li>
+                <li><strong>Levels 2 & 3:</strong> Stay inside the rotating spotlight and avoid cracking stone counterweights.</li>
+              </ul>
+              <div class="overlay-actions">
+                <button class="button button-primary" id="instructions-back-button" type="button">Back</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="overlay" id="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+            <div class="overlay-card">
+              <p class="eyebrow">SURVEY PAUSED</p>
+              <h2 id="pause-title">Paused</h2>
+              <p class="overlay-desc">Timer and stone counterweights are paused.</p>
+              <div class="overlay-actions">
+                <button class="button button-primary" id="resume-button" type="button">Resume</button>
+                <button class="button button-secondary" id="pause-restart-button" type="button">Restart</button>
+                <button class="button button-secondary" id="pause-menu-button" type="button">Main menu</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="toolbar">
@@ -76,6 +118,7 @@
             </div>
           </div>
           <div class="toolbar-actions">
+            <button class="button button-secondary" id="pause-button" type="button">Pause</button>
             <button class="button button-secondary" id="undo-button" type="button" disabled>Undo point</button>
             <button class="button button-secondary" id="reset-button" type="button" disabled>Reset</button>
             <button class="button button-primary" id="close-button" type="button" disabled>Close shape <span aria-hidden="true">↗</span></button>

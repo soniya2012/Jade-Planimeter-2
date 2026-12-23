@@ -24,6 +24,19 @@ const maskContext = maskCanvas.getContext("2d");
 const resetButton = document.querySelector("#reset-button");
 const closeButton = document.querySelector("#close-button");
 const nextLevelButton = document.querySelector("#next-level-button");
+const pauseButton = document.querySelector("#pause-button");
+const menuOverlay = document.querySelector("#menu-overlay");
+const instructionsOverlay = document.querySelector("#instructions-overlay");
+const pauseOverlay = document.querySelector("#pause-overlay");
+const startButton = document.querySelector("#start-button");
+const instructionsButton = document.querySelector("#instructions-button");
+const instructionsBackButton = document.querySelector("#instructions-back-button");
+const resumeButton = document.querySelector("#resume-button");
+const pauseRestartButton = document.querySelector("#pause-restart-button");
+const pauseMenuButton = document.querySelector("#pause-menu-button");
+
+let gameStarted = false;
+let isPaused = false;
 
 const GRID_COLS = 20;
 const GRID_ROWS = 10;
@@ -1655,36 +1668,39 @@ function pointAlongClosedBoundary(t) {
 function stepAnimation(timestamp) {
   const dt = lastFrameTime ? Math.min(0.05, (timestamp - lastFrameTime) / 1000) : 0.016;
   lastFrameTime = timestamp;
-  phaseTime += dt;
 
-  if (timerRunning && !isClosed) {
-    elapsedSeconds += dt;
-  }
+  if (!isPaused && gameStarted) {
+    phaseTime += dt;
 
-  if (hitCooldown > 0) {
-    hitCooldown = Math.max(0, hitCooldown - dt);
-  }
-  if (damageFlash > 0) {
-    damageFlash = Math.max(0, damageFlash - dt * 2.2);
-  }
-  if (particles.length > 0) {
-    for (let i = particles.length - 1; i >= 0; i -= 1) {
-      const p = particles[i];
-      p.life -= dt;
-      if (p.life <= 0) {
-        particles.splice(i, 1);
-      } else {
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.vy += 120 * dt;
+    if (timerRunning && !isClosed) {
+      elapsedSeconds += dt;
+    }
+
+    if (hitCooldown > 0) {
+      hitCooldown = Math.max(0, hitCooldown - dt);
+    }
+    if (damageFlash > 0) {
+      damageFlash = Math.max(0, damageFlash - dt * 2.2);
+    }
+    if (particles.length > 0) {
+      for (let i = particles.length - 1; i >= 0; i -= 1) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+        } else {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 120 * dt;
+        }
       }
     }
-  }
 
-  // Ambient jade wheel rotation
-  if (togglePlanimeter.checked) {
-    wheelAngle += dt * 0.65;
-    elbowWheelAngle -= dt * 0.35;
+    // Ambient jade wheel rotation
+    if (togglePlanimeter.checked) {
+      wheelAngle += dt * 0.65;
+      elbowWheelAngle -= dt * 0.35;
+    }
   }
 
   if (canvasWidth > 0 && canvasHeight > 0) {
@@ -1799,6 +1815,15 @@ canvas.addEventListener(
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
+  if (key === "p" || key === "escape") {
+    if (gameStarted && instructionsOverlay && instructionsOverlay.hidden) {
+      setPaused(!isPaused);
+    }
+    return;
+  }
+  if (!gameStarted || isPaused) {
+    return;
+  }
   if (
     ["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", "q", "e", "shift"].includes(key)
   ) {
@@ -1811,6 +1836,12 @@ window.addEventListener("keydown", (event) => {
     if (document.activeElement === document.body || document.activeElement === canvas) {
       event.preventDefault();
       points.push({ x: tracerPos.x, y: tracerPos.y });
+      playMechanicalTick(560, 0.04);
+      spawnParticles(tracerPos.x, tracerPos.y, 8, "#4cd9a4");
+      if (!timerRunning) {
+        timerRunning = true;
+        ensureAnimationLoop();
+      }
       render();
     }
   }
@@ -1831,8 +1862,36 @@ if (toggleSpotlight) {
   });
 }
 
+function restartLevel() {
+  points.length = 0;
+  particles.length = 0;
+  isClosed = false;
+  levelCompleted = false;
+  timerRunning = false;
+  elapsedSeconds = 0;
+  durability = MAX_DURABILITY;
+  hitCooldown = 0;
+  damageFlash = 0;
+  generateTargetArea();
+  render();
+}
+
+function setPaused(paused) {
+  isPaused = paused;
+  if (pauseOverlay) {
+    pauseOverlay.hidden = !paused;
+  }
+  if (pauseButton) {
+    pauseButton.textContent = paused ? "Resume" : "Pause";
+  }
+  if (!paused) {
+    ensureAnimationLoop();
+  }
+  render();
+}
+
 canvas.addEventListener("click", (event) => {
-  if (isClosed) {
+  if (!gameStarted || isPaused || isClosed) {
     return;
   }
 
@@ -1856,17 +1915,52 @@ undoButton.addEventListener("click", () => {
   }
 });
 
-resetButton.addEventListener("click", () => {
-  points.length = 0;
-  isClosed = false;
-  timerRunning = false;
-  elapsedSeconds = 0;
-  durability = MAX_DURABILITY;
-  hitCooldown = 0;
-  damageFlash = 0;
-  generateTargetArea();
-  render();
-});
+resetButton.addEventListener("click", restartLevel);
+
+if (pauseButton) {
+  pauseButton.addEventListener("click", () => {
+    if (gameStarted) setPaused(!isPaused);
+  });
+}
+if (resumeButton) {
+  resumeButton.addEventListener("click", () => setPaused(false));
+}
+if (pauseRestartButton) {
+  pauseRestartButton.addEventListener("click", () => {
+    setPaused(false);
+    restartLevel();
+  });
+}
+if (pauseMenuButton) {
+  pauseMenuButton.addEventListener("click", () => {
+    setPaused(false);
+    gameStarted = false;
+    if (menuOverlay) menuOverlay.hidden = false;
+  });
+}
+if (startButton) {
+  startButton.addEventListener("click", () => {
+    gameStarted = true;
+    isPaused = false;
+    if (menuOverlay) menuOverlay.hidden = true;
+    if (instructionsOverlay) instructionsOverlay.hidden = true;
+    if (pauseOverlay) pauseOverlay.hidden = true;
+    restartLevel();
+    ensureAnimationLoop();
+  });
+}
+if (instructionsButton) {
+  instructionsButton.addEventListener("click", () => {
+    if (menuOverlay) menuOverlay.hidden = true;
+    if (instructionsOverlay) instructionsOverlay.hidden = false;
+  });
+}
+if (instructionsBackButton) {
+  instructionsBackButton.addEventListener("click", () => {
+    if (instructionsOverlay) instructionsOverlay.hidden = true;
+    if (menuOverlay) menuOverlay.hidden = false;
+  });
+}
 
 closeButton.addEventListener("click", () => {
   if (points.length >= 3) {

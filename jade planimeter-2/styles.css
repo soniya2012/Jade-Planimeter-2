@@ -235,6 +235,62 @@ canvas {
   pointer-events: none;
 }
 
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(16 32 25 / 62%);
+  backdrop-filter: blur(4px);
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.overlay-card {
+  width: min(440px, 100%);
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfcf9;
+  box-shadow: 0 20px 50px rgb(10 22 18 / 28%);
+  text-align: center;
+}
+
+.overlay-card h2 {
+  margin: 8px 0 10px;
+  color: var(--green-dark);
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -1px;
+}
+
+.overlay-desc {
+  margin: 0 0 20px;
+  color: #617267;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.instructions-list {
+  margin: 0 0 20px;
+  padding-left: 18px;
+  color: #496052;
+  font-size: 12.5px;
+  line-height: 1.75;
+  text-align: left;
+}
+
+.overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
 .toolbar {
   min-height: 72px;
   gap: 16px;
