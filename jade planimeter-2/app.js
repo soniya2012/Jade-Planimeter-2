@@ -66,8 +66,12 @@ const LEVELS = [
     eyebrow: "LEVEL 1 · NO ACTIVE OBSTACLES",
     targetRatio: 0.18,
     tolerance: 0.15,
+    timeLimit: 90,
+    tracerSpeed: 210,
+    shiftSpeed: 380,
     spotlight: false,
     counterweights: 0,
+    counterweightSpeed: 0,
   },
   {
     number: 2,
@@ -75,8 +79,12 @@ const LEVELS = [
     eyebrow: "LEVEL 2 · SPOTLIGHT & COUNTERWEIGHTS",
     targetRatio: 0.24,
     tolerance: 0.12,
+    timeLimit: 75,
+    tracerSpeed: 185,
+    shiftSpeed: 340,
     spotlight: true,
     counterweights: 2,
+    counterweightSpeed: 1.15,
   },
   {
     number: 3,
@@ -84,8 +92,12 @@ const LEVELS = [
     eyebrow: "LEVEL 3 · IMPERIAL PRECISION",
     targetRatio: 0.14,
     tolerance: 0.08,
+    timeLimit: 60,
+    tracerSpeed: 170,
+    shiftSpeed: 320,
     spotlight: true,
     counterweights: 3,
+    counterweightSpeed: 1.35,
   },
 ];
 
@@ -1116,12 +1128,13 @@ function drawCrackingCounterweights() {
   if (count === 0) {
     return;
   }
+  const speedBase = getCurrentLevel().counterweightSpeed || 1.05;
   context.save();
   for (let i = 0; i < count; i += 1) {
     const laneX = canvasWidth * (0.28 + i * 0.22);
     const travel = canvasHeight * 0.24;
     const baseY = canvasHeight * 0.5;
-    const speed = 1.05 + i * 0.28;
+    const speed = speedBase + i * 0.24;
     const phase = phaseTime * speed + i * 2.1;
     const cy = baseY + Math.sin(phase) * travel;
     const w = 44;
@@ -1410,7 +1423,9 @@ function render() {
   const formattedArea = metrics ? metrics.area.toFixed(2) : "—";
   areaValue.value = formattedArea;
   hudCurrent.value = formattedArea;
-  hudTimer.value = formatTimer(elapsedSeconds);
+  const remainingSeconds = Math.max(0, (getCurrentLevel().timeLimit || 90) - elapsedSeconds);
+  const isTimedOut = remainingSeconds <= 0;
+  hudTimer.value = formatTimer(remainingSeconds);
   hudAttempts.value = String(attempts);
   if (hudDurability) {
     hudDurability.value = `${durability} / ${MAX_DURABILITY}`;
@@ -1422,6 +1437,8 @@ function render() {
   let levelMessage = `Level ${level.number} · ${level.name}: enclose the target area (±${Math.round(level.tolerance * 100)}%).`;
   if (durability <= 0) {
     levelMessage = `Durability depleted! Click Reset to restore durability and retry Level ${level.number}.`;
+  } else if (isTimedOut && !levelCompleted) {
+    levelMessage = `Time's up! Click Reset to retry Level ${level.number}.`;
   } else if (metrics && targetArea > 0) {
     const errorRatio = Math.abs(metrics.area - targetArea) / targetArea;
     const accuracy = Math.max(0, 100 * (1 - errorRatio));
@@ -1518,7 +1535,8 @@ function stepAnimation(timestamp) {
       tracerPos = { x: canvasWidth * 0.5, y: canvasHeight * 0.5 };
     }
 
-    const speed = keysPressed.has("shift") ? 360 : 190;
+    const level = getCurrentLevel();
+    const speed = keysPressed.has("shift") ? level.shiftSpeed : level.tracerSpeed;
     let vx = 0;
     let vy = 0;
     if (keysPressed.has("arrowleft") || keysPressed.has("a")) vx -= 1;
