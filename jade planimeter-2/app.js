@@ -25,6 +25,7 @@ let cursorPos = null;
 let prevTracerPos = null;
 let wheelAngle = 0;
 let elbowWheelAngle = 0;
+let phaseTime = 0;
 let tracerPos = null;
 let manualWheelVelocity = 0;
 let boundaryParam = 0;
@@ -663,9 +664,12 @@ function drawGridOverlay(cellW, cellH) {
 function drawTerritoryCells(cells) {
   context.save();
   for (const cell of cells) {
-    context.fillStyle = "rgba(46, 125, 91, 0.24)";
+    const wave = 0.5 + 0.5 * Math.sin(phaseTime * 2.4 - (cell.col * 0.45 + cell.row * 0.35));
+    const fillAlpha = 0.16 + wave * 0.14;
+    const strokeAlpha = 0.35 + wave * 0.3;
+    context.fillStyle = `rgba(56, 156, 112, ${fillAlpha.toFixed(3)})`;
     context.fillRect(cell.x + 1, cell.y + 1, cell.w - 2, cell.h - 2);
-    context.strokeStyle = "rgba(27, 75, 53, 0.45)";
+    context.strokeStyle = `rgba(27, 102, 71, ${strokeAlpha.toFixed(3)})`;
     context.lineWidth = 1;
     context.strokeRect(cell.x + 1.5, cell.y + 1.5, cell.w - 3, cell.h - 3);
   }
@@ -677,9 +681,12 @@ function drawTerritoryBoundary(cells) {
     return;
   }
   const occupied = new Set(cells.map((c) => `${c.col},${c.row}`));
+  const pulse = 0.65 + 0.35 * Math.sin(phaseTime * 3.0);
   context.save();
-  context.strokeStyle = "#18372b";
-  context.lineWidth = 2.5;
+  context.strokeStyle = "#2ee6a6";
+  context.shadowColor = "rgba(46, 230, 166, 0.85)";
+  context.shadowBlur = 8 + pulse * 8;
+  context.lineWidth = 2.6;
   context.lineCap = "square";
 
   for (const cell of cells) {
@@ -1131,6 +1138,13 @@ function pointAlongClosedBoundary(t) {
 function stepAnimation(timestamp) {
   const dt = lastFrameTime ? Math.min(0.05, (timestamp - lastFrameTime) / 1000) : 0.016;
   lastFrameTime = timestamp;
+  phaseTime += dt;
+
+  // Ambient jade wheel rotation
+  if (togglePlanimeter.checked) {
+    wheelAngle += dt * 0.65;
+    elbowWheelAngle -= dt * 0.35;
+  }
 
   if (canvasWidth > 0 && canvasHeight > 0) {
     if (!tracerPos) {
@@ -1179,6 +1193,8 @@ function stepAnimation(timestamp) {
   render();
 
   const stillMoving =
+    togglePlanimeter.checked ||
+    (isClosed && points.length >= 3) ||
     keysPressed.size > 0 ||
     Math.abs(manualWheelVelocity) > 0.01 ||
     (cursorPos && tracerPos && Math.hypot(cursorPos.x - tracerPos.x, cursorPos.y - tracerPos.y) > 0.5);
@@ -1301,3 +1317,4 @@ closeButton.addEventListener("click", () => {
 
 const resizeObserver = new ResizeObserver(resizeCanvas);
 resizeObserver.observe(canvas);
+ensureAnimationLoop();
