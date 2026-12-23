@@ -5,6 +5,7 @@ const hudTarget = document.querySelector("#hud-target");
 const hudCurrent = document.querySelector("#hud-current");
 const hudTimer = document.querySelector("#hud-timer");
 const hudAttempts = document.querySelector("#hud-attempts");
+const hudDurability = document.querySelector("#hud-durability");
 const levelGoal = document.querySelector("#level-goal");
 const pointCount = document.querySelector("#point-count");
 const cellCount = document.querySelector("#cell-count");
@@ -45,6 +46,10 @@ let targetArea = 0;
 let attempts = 0;
 let timerRunning = false;
 let elapsedSeconds = 0;
+const MAX_DURABILITY = 3;
+let durability = MAX_DURABILITY;
+let hitCooldown = 0;
+let damageFlash = 0;
 const keysPressed = new Set();
 
 function formatTimer(totalSeconds) {
@@ -247,6 +252,20 @@ function drawStoneBalustrade(x1, y1, x2, y2, postSpacing = 38) {
     context.fillRect(px - 3, py - 3, 6, 6);
     context.fillStyle = "#f4edd9";
     context.fillRect(px - 1.8, py - 1.8, 3.6, 3.6);
+    // Collision detection against the active tracer node
+    if (
+      hitCooldown <= 0 &&
+      durability > 0 &&
+      tracerPos &&
+      tracerPos.x >= laneX - w / 2 - 6 &&
+      tracerPos.x <= laneX + w / 2 + 6 &&
+      tracerPos.y >= cy - h / 2 - 6 &&
+      tracerPos.y <= cy + h / 2 + 6
+    ) {
+      durability = Math.max(0, durability - 1);
+      hitCooldown = 1.1;
+      damageFlash = 1;
+    }
   }
   context.restore();
 }
@@ -715,6 +734,20 @@ function drawGridOverlay(cellW, cellH) {
       cellW - 1,
       cellH - 1
     );
+    // Collision detection against the active tracer node
+    if (
+      hitCooldown <= 0 &&
+      durability > 0 &&
+      tracerPos &&
+      tracerPos.x >= laneX - w / 2 - 6 &&
+      tracerPos.x <= laneX + w / 2 + 6 &&
+      tracerPos.y >= cy - h / 2 - 6 &&
+      tracerPos.y <= cy + h / 2 + 6
+    ) {
+      durability = Math.max(0, durability - 1);
+      hitCooldown = 1.1;
+      damageFlash = 1;
+    }
   }
   context.restore();
 }
@@ -730,6 +763,20 @@ function drawTerritoryCells(cells) {
     context.strokeStyle = `rgba(27, 102, 71, ${strokeAlpha.toFixed(3)})`;
     context.lineWidth = 1;
     context.strokeRect(cell.x + 1.5, cell.y + 1.5, cell.w - 3, cell.h - 3);
+    // Collision detection against the active tracer node
+    if (
+      hitCooldown <= 0 &&
+      durability > 0 &&
+      tracerPos &&
+      tracerPos.x >= laneX - w / 2 - 6 &&
+      tracerPos.x <= laneX + w / 2 + 6 &&
+      tracerPos.y >= cy - h / 2 - 6 &&
+      tracerPos.y <= cy + h / 2 + 6
+    ) {
+      durability = Math.max(0, durability - 1);
+      hitCooldown = 1.1;
+      damageFlash = 1;
+    }
   }
   context.restore();
 }
@@ -772,6 +819,20 @@ function drawTerritoryBoundary(cells) {
       context.moveTo(x, y);
       context.lineTo(x, y + h);
       context.stroke();
+    }
+    // Collision detection against the active tracer node
+    if (
+      hitCooldown <= 0 &&
+      durability > 0 &&
+      tracerPos &&
+      tracerPos.x >= laneX - w / 2 - 6 &&
+      tracerPos.x <= laneX + w / 2 + 6 &&
+      tracerPos.y >= cy - h / 2 - 6 &&
+      tracerPos.y <= cy + h / 2 + 6
+    ) {
+      durability = Math.max(0, durability - 1);
+      hitCooldown = 1.1;
+      damageFlash = 1;
     }
   }
   context.restore();
@@ -870,6 +931,20 @@ function drawJadeTabletNode(x, y, width, height, label) {
     context.textAlign = "center";
     context.textBaseline = "top";
     context.fillText(label, 0, height / 2 + 4);
+    // Collision detection against the active tracer node
+    if (
+      hitCooldown <= 0 &&
+      durability > 0 &&
+      tracerPos &&
+      tracerPos.x >= laneX - w / 2 - 6 &&
+      tracerPos.x <= laneX + w / 2 + 6 &&
+      tracerPos.y >= cy - h / 2 - 6 &&
+      tracerPos.y <= cy + h / 2 + 6
+    ) {
+      durability = Math.max(0, durability - 1);
+      hitCooldown = 1.1;
+      damageFlash = 1;
+    }
   }
   context.restore();
 }
@@ -1098,6 +1173,20 @@ function drawCrackingCounterweights() {
       context.arc(px, py, 1.5, 0, Math.PI * 2);
       context.fill();
     }
+    // Collision detection against the active tracer node
+    if (
+      hitCooldown <= 0 &&
+      durability > 0 &&
+      tracerPos &&
+      tracerPos.x >= laneX - w / 2 - 6 &&
+      tracerPos.x <= laneX + w / 2 + 6 &&
+      tracerPos.y >= cy - h / 2 - 6 &&
+      tracerPos.y <= cy + h / 2 + 6
+    ) {
+      durability = Math.max(0, durability - 1);
+      hitCooldown = 1.1;
+      damageFlash = 1;
+    }
   }
   context.restore();
 }
@@ -1290,6 +1379,16 @@ function render() {
 
   drawCrackingCounterweights();
 
+  if (damageFlash > 0.01) {
+    context.save();
+    context.strokeStyle = `rgba(181, 59, 53, ${(damageFlash * 0.85).toFixed(2)})`;
+    context.lineWidth = 10;
+    context.strokeRect(5, 5, canvasWidth - 10, canvasHeight - 10);
+    context.fillStyle = `rgba(181, 59, 53, ${(damageFlash * 0.16).toFixed(2)})`;
+    context.fillRect(0, 0, canvasWidth, canvasHeight);
+    context.restore();
+  }
+
   if (toggleSpotlight && toggleSpotlight.checked) {
     drawSpotlightMask();
   }
@@ -1307,12 +1406,17 @@ function render() {
   hudCurrent.value = formattedArea;
   hudTimer.value = formatTimer(elapsedSeconds);
   hudAttempts.value = String(attempts);
+  if (hudDurability) {
+    hudDurability.value = `${durability} / ${MAX_DURABILITY}`;
+  }
   if (!targetArea) {
     generateTargetArea();
   }
   const level = getCurrentLevel();
   let levelMessage = `Level ${level.number} · ${level.name}: enclose the target area (±${Math.round(level.tolerance * 100)}%).`;
-  if (metrics && targetArea > 0) {
+  if (durability <= 0) {
+    levelMessage = `Durability depleted! Click Reset to restore durability and retry Level ${level.number}.`;
+  } else if (metrics && targetArea > 0) {
     const errorRatio = Math.abs(metrics.area - targetArea) / targetArea;
     const accuracy = Math.max(0, 100 * (1 - errorRatio));
     if (errorRatio <= level.tolerance) {
@@ -1385,6 +1489,13 @@ function stepAnimation(timestamp) {
 
   if (timerRunning && !isClosed) {
     elapsedSeconds += dt;
+  }
+
+  if (hitCooldown > 0) {
+    hitCooldown = Math.max(0, hitCooldown - dt);
+  }
+  if (damageFlash > 0) {
+    damageFlash = Math.max(0, damageFlash - dt * 2.2);
   }
 
   // Ambient jade wheel rotation
@@ -1565,6 +1676,9 @@ resetButton.addEventListener("click", () => {
   isClosed = false;
   timerRunning = false;
   elapsedSeconds = 0;
+  durability = MAX_DURABILITY;
+  hitCooldown = 0;
+  damageFlash = 0;
   generateTargetArea();
   render();
 });
