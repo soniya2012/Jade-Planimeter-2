@@ -14,7 +14,11 @@ const toggleGrid = document.querySelector("#toggle-grid");
 const toggleCells = document.querySelector("#toggle-cells");
 const toggleBoundary = document.querySelector("#toggle-boundary");
 const togglePlanimeter = document.querySelector("#toggle-planimeter");
+const toggleSpotlight = document.querySelector("#toggle-spotlight");
 const undoButton = document.querySelector("#undo-button");
+
+const maskCanvas = document.createElement("canvas");
+const maskContext = maskCanvas.getContext("2d");
 const resetButton = document.querySelector("#reset-button");
 const closeButton = document.querySelector("#close-button");
 const nextLevelButton = document.querySelector("#next-level-button");
@@ -1025,6 +1029,79 @@ function findSelfIntersections(vertices, checkClosingEdge) {
   return { badEdges, intersections };
 }
 
+function drawSpotlightMask() {
+  if (canvasWidth < 10 || canvasHeight < 10) {
+    return;
+  }
+  if (maskCanvas.width !== Math.round(canvasWidth) || maskCanvas.height !== Math.round(canvasHeight)) {
+    maskCanvas.width = Math.round(canvasWidth);
+    maskCanvas.height = Math.round(canvasHeight);
+  }
+
+  const originX = canvasWidth * 0.5;
+  const originY = canvasHeight * 0.5;
+  const angle = phaseTime * 0.55;
+  const halfCone = Math.PI / 7;
+  const coneRadius = Math.hypot(canvasWidth, canvasHeight) * 0.65;
+
+  maskContext.save();
+  maskContext.globalCompositeOperation = "source-over";
+  maskContext.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+  maskContext.fillStyle = "rgba(10, 22, 18, 0.72)";
+  maskContext.fillRect(0, 0, maskCanvas.width, maskCanvas.height);
+
+  maskContext.globalCompositeOperation = "destination-out";
+
+  // Rotating spotlight cone
+  const coneGrad = maskContext.createRadialGradient(
+    originX,
+    originY,
+    8,
+    originX,
+    originY,
+    coneRadius
+  );
+  coneGrad.addColorStop(0, "rgba(0, 0, 0, 1)");
+  coneGrad.addColorStop(0.75, "rgba(0, 0, 0, 0.92)");
+  coneGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+  maskContext.fillStyle = coneGrad;
+  maskContext.beginPath();
+  maskContext.moveTo(originX, originY);
+  maskContext.arc(originX, originY, coneRadius, angle - halfCone, angle + halfCone);
+  maskContext.closePath();
+  maskContext.fill();
+
+  // Soft lantern halo around the center pedestal
+  const centerGrad = maskContext.createRadialGradient(originX, originY, 4, originX, originY, 70);
+  centerGrad.addColorStop(0, "rgba(0, 0, 0, 0.95)");
+  centerGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+  maskContext.fillStyle = centerGrad;
+  maskContext.beginPath();
+  maskContext.arc(originX, originY, 70, 0, Math.PI * 2);
+  maskContext.fill();
+
+  // Subtle visibility halo around the tracer node
+  if (tracerPos) {
+    const tracerGrad = maskContext.createRadialGradient(
+      tracerPos.x,
+      tracerPos.y,
+      6,
+      tracerPos.x,
+      tracerPos.y,
+      95
+    );
+    tracerGrad.addColorStop(0, "rgba(0, 0, 0, 0.95)");
+    tracerGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    maskContext.fillStyle = tracerGrad;
+    maskContext.beginPath();
+    maskContext.arc(tracerPos.x, tracerPos.y, 95, 0, Math.PI * 2);
+    maskContext.fill();
+  }
+
+  maskContext.restore();
+  context.drawImage(maskCanvas, 0, 0, canvasWidth, canvasHeight);
+}
+
 function render() {
   context.clearRect(0, 0, canvasWidth, canvasHeight);
   drawImperialGarden();
@@ -1136,6 +1213,10 @@ function render() {
 
   if (togglePlanimeter.checked) {
     drawJadePlanimeter();
+  }
+
+  if (toggleSpotlight && toggleSpotlight.checked) {
+    drawSpotlightMask();
   }
 
   const metrics = isClosed && !isInvalidPath ? shoelaceMetrics(points) : null;
@@ -1285,6 +1366,7 @@ function stepAnimation(timestamp) {
 
   const stillMoving =
     togglePlanimeter.checked ||
+    (toggleSpotlight && toggleSpotlight.checked) ||
     (isClosed && points.length >= 3) ||
     keysPressed.size > 0 ||
     Math.abs(manualWheelVelocity) > 0.01 ||
@@ -1372,6 +1454,12 @@ toggleGrid.addEventListener("change", render);
 toggleCells.addEventListener("change", render);
 toggleBoundary.addEventListener("change", render);
 togglePlanimeter.addEventListener("change", render);
+if (toggleSpotlight) {
+  toggleSpotlight.addEventListener("change", () => {
+    ensureAnimationLoop();
+    render();
+  });
+}
 
 canvas.addEventListener("click", (event) => {
   if (isClosed) {
