@@ -886,13 +886,78 @@ function drawJadePlanimeter() {
   drawJadeTabletNode(tracerX, tracerY, 26, 20, "TRACER");
 }
 
+function segmentsIntersect(a, b, c, d) {
+  function orient(p, q, r) {
+    return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  }
+  function onSegment(p, q, r) {
+    return (
+      Math.min(p.x, r.x) <= q.x + 1e-6 &&
+      q.x <= Math.max(p.x, r.x) + 1e-6 &&
+      Math.min(p.y, r.y) <= q.y + 1e-6 &&
+      q.y <= Math.max(p.y, r.y) + 1e-6
+    );
+  }
+  function intersectionPoint(p1, p2, p3, p4) {
+    const denom = (p1.x - p2.x) * (p3.y - p4.y) - (p1.y - p2.y) * (p3.x - p4.x);
+    if (Math.abs(denom) < 1e-6) {
+      return { x: (p2.x + p3.x) / 2, y: (p2.y + p3.y) / 2 };
+    }
+    const t = ((p1.x - p3.x) * (p3.y - p4.y) - (p1.y - p3.y) * (p3.x - p4.x)) / denom;
+    return { x: p1.x + t * (p2.x - p1.x), y: p1.y + t * (p2.y - p1.y) };
+  }
+
+  const o1 = orient(a, b, c);
+  const o2 = orient(a, b, d);
+  const o3 = orient(c, d, a);
+  const o4 = orient(c, d, b);
+
+  if (o1 * o2 < 0 && o3 * o4 < 0) {
+    return intersectionPoint(a, b, c, d);
+  }
+  if (Math.abs(o1) < 1e-6 && onSegment(a, c, b)) return c;
+  if (Math.abs(o2) < 1e-6 && onSegment(a, d, b)) return d;
+  if (Math.abs(o3) < 1e-6 && onSegment(c, a, d)) return a;
+  if (Math.abs(o4) < 1e-6 && onSegment(c, b, d)) return b;
+  return null;
+}
+
+function findSelfIntersections(vertices, checkClosingEdge) {
+  const count = vertices.length;
+  const edgeCount = checkClosingEdge && count >= 3 ? count : Math.max(0, count - 1);
+  const badEdges = new Set();
+  const intersections = [];
+
+  for (let i = 0; i < edgeCount; i += 1) {
+    const a = vertices[i];
+    const b = vertices[(i + 1) % count];
+    for (let j = i + 1; j < edgeCount; j += 1) {
+      const adjacent = j === i + 1 || (checkClosingEdge && i === 0 && j === edgeCount - 1);
+      if (adjacent) {
+        continue;
+      }
+      const c = vertices[j];
+      const d = vertices[(j + 1) % count];
+      const hit = segmentsIntersect(a, b, c, d);
+      if (hit) {
+        badEdges.add(i);
+        badEdges.add(j);
+        intersections.push(hit);
+      }
+    }
+  }
+  return { badEdges, intersections };
+}
+
 function render() {
   context.clearRect(0, 0, canvasWidth, canvasHeight);
   drawImperialGarden();
 
   const cellW = canvasWidth / GRID_COLS;
   const cellH = canvasHeight / GRID_ROWS;
-  const territoryCells = isClosed ? getTerritoryCells(points, cellW, cellH) : [];
+  const { badEdges, intersections } = findSelfIntersections(points, isClosed || points.length >= 3);
+  const isInvalidPath = badEdges.size > 0;
+  const territoryCells = isClosed && !isInvalidPath ? getTerritoryCells(points, cellW, cellH) : [];
 
   if (toggleGrid.checked) {
     drawGridOverlay(cellW, cellH);
@@ -908,24 +973,69 @@ function render() {
 
   if (points.length > 0) {
     context.save();
-    context.beginPath();
-    context.moveTo(points[0].x, points[0].y);
-    for (let index = 1; index < points.length; index += 1) {
-      context.lineTo(points[index].x, points[index].y);
-    }
-
     if (isClosed) {
+      context.beginPath();
+      context.moveTo(points[0].x, points[0].y);
+      for (let index = 1; index < points.length; index += 1) {
+        context.lineTo(points[index].x, points[index].y);
+      }
       context.closePath();
-      context.fillStyle = "rgba(63, 125, 83, 0.12)";
+      context.fillStyle = isInvalidPath
+        ? "rgba(181, 59, 53, 0.14)"
+        : "rgba(63, 125, 83, 0.12)";
       context.fill();
     }
 
-    context.strokeStyle = isClosed ? "#245b42" : "#39734d";
-    context.lineWidth = 2;
-    context.setLineDash(isClosed ? [] : [6, 4]);
-    context.lineJoin = "round";
-    context.stroke();
+    const edgeCount = isClosed && points.length >= 3 ? points.length : Math.max(0, points.length - 1);
+    for (let i = 0; i < edgeCount; i += 1) {
+      const a = points[i];
+      const b = points[(i + 1) % points.length];
+      context.beginPath();
+      context.moveTo(a.x, a.y);
+      context.lineTo(b.x, b.y);
+      context.strokeStyle = badEdges.has(i)
+        ? "#b53b35"
+        : isClosed
+          ? "#245b42"
+          : "#39734d";
+      context.lineWidth = badEdges.has(i) ? 2.6 : 2;
+      context.setLineDash(isClosed || badEdges.has(i) ? [] : [6, 4]);
+      context.stroke();
+    }
     context.setLineDash([]);
+
+    // Draw subtle preview closing edge while tracing with 3+ points
+    if (!isClosed && points.length >= 3) {
+      const last = points[points.length - 1];
+      const first = points[0];
+      context.beginPath();
+      context.moveTo(last.x, last.y);
+      context.lineTo(first.x, first.y);
+      context.strokeStyle = badEdges.has(points.length - 1)
+        ? "rgba(181, 59, 53, 0.75)"
+        : "rgba(57, 115, 77, 0.4)";
+      context.lineWidth = 1.5;
+      context.setLineDash([4, 4]);
+      context.stroke();
+      context.setLineDash([]);
+    }
+
+    for (const hit of intersections) {
+      context.beginPath();
+      context.arc(hit.x, hit.y, 6, 0, Math.PI * 2);
+      context.fillStyle = "rgba(181, 59, 53, 0.2)";
+      context.fill();
+      context.strokeStyle = "#b53b35";
+      context.lineWidth = 1.6;
+      context.stroke();
+
+      context.beginPath();
+      context.moveTo(hit.x - 3, hit.y - 3);
+      context.lineTo(hit.x + 3, hit.y + 3);
+      context.moveTo(hit.x + 3, hit.y - 3);
+      context.lineTo(hit.x - 3, hit.y + 3);
+      context.stroke();
+    }
 
     for (let index = 0; index < points.length; index += 1) {
       const point = points[index];
@@ -933,12 +1043,12 @@ function render() {
       context.arc(point.x, point.y, 4.5, 0, Math.PI * 2);
       context.fillStyle = "#fbfcf9";
       context.fill();
-      context.strokeStyle = "#245b42";
+      context.strokeStyle = isInvalidPath ? "#b53b35" : "#245b42";
       context.lineWidth = 2;
       context.stroke();
 
       if (toggleBoundary.checked) {
-        context.fillStyle = "#18372b";
+        context.fillStyle = isInvalidPath ? "#8c2621" : "#18372b";
         context.font = "600 9px 'DM Mono', monospace";
         context.textAlign = "left";
         context.textBaseline = "bottom";
@@ -954,15 +1064,17 @@ function render() {
 
   pointCount.textContent = String(points.length);
   cellCount.textContent = String(territoryCells.length);
-  areaValue.value = isClosed ? polygonArea(points).toFixed(2) : "—";
-  canvasHint.textContent = isClosed
-    ? "Shape closed"
-    : points.length > 0
-      ? "Add points, then close the shape"
-      : "Click to trace a garden area";
+  areaValue.value = isClosed && !isInvalidPath ? polygonArea(points).toFixed(2) : "—";
+  canvasHint.textContent = isInvalidPath
+    ? "Invalid path: self-intersecting edges"
+    : isClosed
+      ? "Shape closed"
+      : points.length > 0
+        ? "Add points, then close the shape"
+        : "Click to trace a garden area";
   undoButton.disabled = points.length === 0 || isClosed;
   resetButton.disabled = points.length === 0;
-  closeButton.disabled = points.length < 3 || isClosed;
+  closeButton.disabled = points.length < 3 || isClosed || isInvalidPath;
 }
 
 function pointAlongClosedBoundary(t) {
