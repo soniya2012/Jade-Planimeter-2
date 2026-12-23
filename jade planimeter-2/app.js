@@ -17,6 +17,7 @@ const togglePlanimeter = document.querySelector("#toggle-planimeter");
 const undoButton = document.querySelector("#undo-button");
 const resetButton = document.querySelector("#reset-button");
 const closeButton = document.querySelector("#close-button");
+const nextLevelButton = document.querySelector("#next-level-button");
 
 const GRID_COLS = 20;
 const GRID_ROWS = 10;
@@ -48,16 +49,41 @@ function formatTimer(totalSeconds) {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-const CURRENT_LEVEL = {
-  number: 1,
-  name: "Introductory Terrace",
-  obstacles: [],
-  tolerance: 0.15,
-};
+const LEVELS = [
+  {
+    number: 1,
+    name: "Introductory Terrace",
+    targetRatio: 0.18,
+    tolerance: 0.15,
+    obstacles: [],
+  },
+  {
+    number: 2,
+    name: "Courtyard Survey",
+    targetRatio: 0.24,
+    tolerance: 0.12,
+    obstacles: [],
+  },
+  {
+    number: 3,
+    name: "Imperial Precision",
+    targetRatio: 0.14,
+    tolerance: 0.08,
+    obstacles: [],
+  },
+];
+
+let currentLevelIndex = 0;
+let levelCompleted = false;
+
+function getCurrentLevel() {
+  return LEVELS[currentLevelIndex];
+}
 
 function generateTargetArea() {
+  const level = getCurrentLevel();
   const approxCanvasArea = Math.max(120000, canvasWidth * canvasHeight || 400000);
-  targetArea = Math.round((approxCanvasArea * 0.18) / 500) * 500;
+  targetArea = Math.round((approxCanvasArea * level.targetRatio) / 500) * 500;
   hudTarget.value = targetArea.toLocaleString("en-US");
 }
 
@@ -1128,19 +1154,30 @@ function render() {
   if (!targetArea) {
     generateTargetArea();
   }
-  let levelMessage = "Introductory territory tracing: click or use Arrow/WASD keys + Enter to enclose the target area (±15%).";
+  const level = getCurrentLevel();
+  let levelMessage = `Level ${level.number} · ${level.name}: enclose the target area (±${Math.round(level.tolerance * 100)}%).`;
   if (metrics && targetArea > 0) {
     const errorRatio = Math.abs(metrics.area - targetArea) / targetArea;
     const accuracy = Math.max(0, 100 * (1 - errorRatio));
-    if (errorRatio <= CURRENT_LEVEL.tolerance) {
-      levelMessage = `Level ${CURRENT_LEVEL.number} Complete! Enclosed ${metrics.area.toFixed(0)} px² (${accuracy.toFixed(1)}% accuracy). Click Reset to retry.`;
+    if (errorRatio <= level.tolerance) {
+      levelCompleted = true;
+      const isFinalLevel = currentLevelIndex === LEVELS.length - 1;
+      levelMessage = isFinalLevel
+        ? `All Levels Complete! Final accuracy: ${accuracy.toFixed(1)}%. Click Reset to replay.`
+        : `Level ${level.number} Complete! (${accuracy.toFixed(1)}% accuracy). Click Next level to continue.`;
     } else {
+      levelCompleted = false;
       const hint = metrics.area < targetArea ? "too small" : "too large";
-      levelMessage = `Level ${CURRENT_LEVEL.number}: Area is ${hint} (${accuracy.toFixed(1)}% accuracy). Click Reset and aim for ${targetArea.toLocaleString("en-US")} px².`;
+      levelMessage = `Level ${level.number}: Area is ${hint} (${accuracy.toFixed(1)}% accuracy). Click Reset and aim for ${targetArea.toLocaleString("en-US")} px².`;
     }
+  } else {
+    levelCompleted = false;
   }
   if (levelGoal) {
     levelGoal.textContent = levelMessage;
+  }
+  if (nextLevelButton) {
+    nextLevelButton.hidden = !(levelCompleted && currentLevelIndex < LEVELS.length - 1);
   }
 
   canvasHint.textContent = isInvalidPath
@@ -1377,6 +1414,22 @@ closeButton.addEventListener("click", () => {
     render();
   }
 });
+
+if (nextLevelButton) {
+  nextLevelButton.addEventListener("click", () => {
+    if (currentLevelIndex < LEVELS.length - 1) {
+      currentLevelIndex += 1;
+      points.length = 0;
+      isClosed = false;
+      levelCompleted = false;
+      timerRunning = false;
+      elapsedSeconds = 0;
+      attempts = 0;
+      generateTargetArea();
+      render();
+    }
+  });
+}
 
 const resizeObserver = new ResizeObserver(resizeCanvas);
 resizeObserver.observe(canvas);
