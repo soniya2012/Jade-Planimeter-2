@@ -1899,7 +1899,8 @@ function setPaused(paused) {
 }
 
 canvas.addEventListener("click", (event) => {
-  if (!gameStarted || isPaused || isClosed) {
+  const isTimedOut = elapsedSeconds >= (getCurrentLevel().timeLimit || 90);
+  if (!gameStarted || isPaused || isClosed || durability <= 0 || isTimedOut) {
     return;
   }
 
