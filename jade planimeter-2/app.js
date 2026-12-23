@@ -1751,12 +1751,14 @@ function stepAnimation(timestamp) {
   render();
 
   const stillMoving =
-    togglePlanimeter.checked ||
-    (toggleSpotlight && toggleSpotlight.checked) ||
-    (isClosed && points.length >= 3) ||
-    keysPressed.size > 0 ||
-    Math.abs(manualWheelVelocity) > 0.01 ||
-    (cursorPos && tracerPos && Math.hypot(cursorPos.x - tracerPos.x, cursorPos.y - tracerPos.y) > 0.5);
+    gameStarted &&
+    !isPaused &&
+    (togglePlanimeter.checked ||
+      (toggleSpotlight && toggleSpotlight.checked) ||
+      (isClosed && points.length >= 3) ||
+      keysPressed.size > 0 ||
+      Math.abs(manualWheelVelocity) > 0.01 ||
+      (cursorPos && tracerPos && Math.hypot(cursorPos.x - tracerPos.x, cursorPos.y - tracerPos.y) > 0.5));
 
   if (stillMoving) {
     animationFrameId = requestAnimationFrame(stepAnimation);
@@ -1774,6 +1776,9 @@ function ensureAnimationLoop() {
 }
 
 canvas.addEventListener("pointermove", (event) => {
+  if (!gameStarted || isPaused) {
+    return;
+  }
   const bounds = canvas.getBoundingClientRect();
   const x = event.clientX - bounds.left;
   const y = event.clientY - bounds.top;
@@ -1795,6 +1800,9 @@ canvas.addEventListener("pointerleave", () => {
 canvas.addEventListener(
   "wheel",
   (event) => {
+    if (!gameStarted || isPaused) {
+      return;
+    }
     event.preventDefault();
     const delta = Math.sign(event.deltaY) * Math.min(60, Math.abs(event.deltaY)) * 0.012;
     manualWheelVelocity += delta * 2.5;
