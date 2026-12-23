@@ -25,6 +25,12 @@ let cursorPos = null;
 let prevTracerPos = null;
 let wheelAngle = 0;
 let elbowWheelAngle = 0;
+let tracerPos = null;
+let manualWheelVelocity = 0;
+let boundaryParam = 0;
+let animationFrameId = null;
+let lastFrameTime = 0;
+const keysPressed = new Set();
 
 function polygonArea(vertices) {
   let twiceArea = 0;
@@ -834,8 +840,9 @@ function drawJadePlanimeter() {
   const poleX = canvasWidth * 0.14;
   const poleY = canvasHeight * 0.78;
 
-  // Node 2: Tracer tablet (tracks cursor, or last vertex, or garden center)
+  // Node 2: Smoothly interpolated tracer tablet
   const target =
+    tracerPos ||
     cursorPos ||
     (points.length > 0 ? points[points.length - 1] : { x: canvasWidth * 0.5, y: canvasHeight * 0.5 });
 
@@ -958,6 +965,106 @@ function render() {
   closeButton.disabled = points.length < 3 || isClosed;
 }
 
+function pointAlongClosedBoundary(t) {
+  if (points.length < 2) {
+    return points[0] || { x: canvasWidth * 0.5, y: canvasHeight * 0.5 };
+  }
+  const segmentLengths = [];
+  let totalLength = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    segmentLengths.push(len);
+    totalLength += len;
+  }
+  if (totalLength === 0) {
+    return points[0];
+  }
+  let wrapped = ((t % 1) + 1) % 1;
+  let dist = wrapped * totalLength;
+  for (let i = 0; i < points.length; i += 1) {
+    if (dist <= segmentLengths[i] || i === points.length - 1) {
+      const a = points[i];
+      const b = points[(i + 1) % points.length];
+      const ratio = segmentLengths[i] > 0 ? dist / segmentLengths[i] : 0;
+      return { x: a.x + (b.x - a.x) * ratio, y: a.y + (b.y - a.y) * ratio };
+    }
+    dist -= segmentLengths[i];
+  }
+  return points[0];
+}
+
+function stepAnimation(timestamp) {
+  const dt = lastFrameTime ? Math.min(0.05, (timestamp - lastFrameTime) / 1000) : 0.016;
+  lastFrameTime = timestamp;
+
+  if (canvasWidth > 0 && canvasHeight > 0) {
+    if (!tracerPos) {
+      tracerPos = { x: canvasWidth * 0.5, y: canvasHeight * 0.5 };
+    }
+
+    const speed = keysPressed.has("shift") ? 360 : 190;
+    let vx = 0;
+    let vy = 0;
+    if (keysPressed.has("arrowleft") || keysPressed.has("a")) vx -= 1;
+    if (keysPressed.has("arrowright") || keysPressed.has("d")) vx += 1;
+    if (keysPressed.has("arrowup") || keysPressed.has("w")) vy -= 1;
+    if (keysPressed.has("arrowdown") || keysPressed.has("s")) vy += 1;
+
+    if (vx !== 0 || vy !== 0) {
+      const mag = Math.hypot(vx, vy);
+      tracerPos.x = Math.max(0, Math.min(canvasWidth, tracerPos.x + (vx / mag) * speed * dt));
+      tracerPos.y = Math.max(0, Math.min(canvasHeight, tracerPos.y + (vy / mag) * speed * dt));
+      cursorPos = null;
+      const col = Math.min(GRID_COLS - 1, Math.max(0, Math.floor((tracerPos.x / canvasWidth) * GRID_COLS)));
+      const row = Math.min(GRID_ROWS - 1, Math.max(0, Math.floor((tracerPos.y / canvasHeight) * GRID_ROWS)));
+      hoverCell = { col, row };
+      canvasCoords.textContent = `${columnLabel(col)}${row + 1} · ${Math.round(tracerPos.x)}, ${Math.round(tracerPos.y)}`;
+    } else if (cursorPos) {
+      const ease = 1 - Math.exp(-14 * dt);
+      tracerPos.x += (cursorPos.x - tracerPos.x) * ease;
+      tracerPos.y += (cursorPos.y - tracerPos.y) * ease;
+    }
+
+    if (keysPressed.has("q")) {
+      manualWheelVelocity -= 12 * dt;
+    }
+    if (keysPressed.has("e")) {
+      manualWheelVelocity += 12 * dt;
+    }
+
+    if (Math.abs(manualWheelVelocity) > 0.01) {
+      wheelAngle += manualWheelVelocity * dt;
+      elbowWheelAngle += manualWheelVelocity * 0.55 * dt;
+      manualWheelVelocity *= Math.exp(-6 * dt);
+    } else {
+      manualWheelVelocity = 0;
+    }
+  }
+
+  render();
+
+  const stillMoving =
+    keysPressed.size > 0 ||
+    Math.abs(manualWheelVelocity) > 0.01 ||
+    (cursorPos && tracerPos && Math.hypot(cursorPos.x - tracerPos.x, cursorPos.y - tracerPos.y) > 0.5);
+
+  if (stillMoving) {
+    animationFrameId = requestAnimationFrame(stepAnimation);
+  } else {
+    animationFrameId = null;
+    lastFrameTime = 0;
+  }
+}
+
+function ensureAnimationLoop() {
+  if (animationFrameId === null) {
+    lastFrameTime = 0;
+    animationFrameId = requestAnimationFrame(stepAnimation);
+  }
+}
+
 canvas.addEventListener("pointermove", (event) => {
   const bounds = canvas.getBoundingClientRect();
   const x = event.clientX - bounds.left;
@@ -967,7 +1074,7 @@ canvas.addEventListener("pointermove", (event) => {
   hoverCell = { col, row };
   cursorPos = { x, y };
   canvasCoords.textContent = `${columnLabel(col)}${row + 1} · ${Math.round(x)}, ${Math.round(y)}`;
-  render();
+  ensureAnimationLoop();
 });
 
 canvas.addEventListener("pointerleave", () => {
@@ -975,6 +1082,50 @@ canvas.addEventListener("pointerleave", () => {
   cursorPos = null;
   canvasCoords.textContent = "—";
   render();
+});
+
+canvas.addEventListener(
+  "wheel",
+  (event) => {
+    event.preventDefault();
+    const delta = Math.sign(event.deltaY) * Math.min(60, Math.abs(event.deltaY)) * 0.012;
+    manualWheelVelocity += delta * 2.5;
+    if (isClosed && points.length >= 3) {
+      boundaryParam += delta * 0.03;
+      const onEdge = pointAlongClosedBoundary(boundaryParam);
+      tracerPos = { x: onEdge.x, y: onEdge.y };
+      cursorPos = null;
+      const col = Math.min(GRID_COLS - 1, Math.max(0, Math.floor((onEdge.x / canvasWidth) * GRID_COLS)));
+      const row = Math.min(GRID_ROWS - 1, Math.max(0, Math.floor((onEdge.y / canvasHeight) * GRID_ROWS)));
+      hoverCell = { col, row };
+      canvasCoords.textContent = `${columnLabel(col)}${row + 1} · ${Math.round(onEdge.x)}, ${Math.round(onEdge.y)}`;
+    }
+    ensureAnimationLoop();
+  },
+  { passive: false }
+);
+
+window.addEventListener("keydown", (event) => {
+  const key = event.key.toLowerCase();
+  if (
+    ["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", "q", "e", "shift"].includes(key)
+  ) {
+    if (key.startsWith("arrow")) {
+      event.preventDefault();
+    }
+    keysPressed.add(key);
+    ensureAnimationLoop();
+  } else if ((key === "enter" || key === " ") && tracerPos && !isClosed) {
+    if (document.activeElement === document.body || document.activeElement === canvas) {
+      event.preventDefault();
+      points.push({ x: tracerPos.x, y: tracerPos.y });
+      render();
+    }
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  keysPressed.delete(event.key.toLowerCase());
 });
 
 toggleGrid.addEventListener("change", render);
