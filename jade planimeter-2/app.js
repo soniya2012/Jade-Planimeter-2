@@ -5,6 +5,7 @@ const hudTarget = document.querySelector("#hud-target");
 const hudCurrent = document.querySelector("#hud-current");
 const hudTimer = document.querySelector("#hud-timer");
 const hudAttempts = document.querySelector("#hud-attempts");
+const levelGoal = document.querySelector("#level-goal");
 const pointCount = document.querySelector("#point-count");
 const cellCount = document.querySelector("#cell-count");
 const canvasHint = document.querySelector("#canvas-hint");
@@ -47,9 +48,16 @@ function formatTimer(totalSeconds) {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+const CURRENT_LEVEL = {
+  number: 1,
+  name: "Introductory Terrace",
+  obstacles: [],
+  tolerance: 0.15,
+};
+
 function generateTargetArea() {
   const approxCanvasArea = Math.max(120000, canvasWidth * canvasHeight || 400000);
-  targetArea = Math.round((approxCanvasArea * (0.12 + Math.random() * 0.18)) / 500) * 500;
+  targetArea = Math.round((approxCanvasArea * 0.18) / 500) * 500;
   hudTarget.value = targetArea.toLocaleString("en-US");
 }
 
@@ -1120,6 +1128,21 @@ function render() {
   if (!targetArea) {
     generateTargetArea();
   }
+  let levelMessage = "Introductory territory tracing: click or use Arrow/WASD keys + Enter to enclose the target area (±15%).";
+  if (metrics && targetArea > 0) {
+    const errorRatio = Math.abs(metrics.area - targetArea) / targetArea;
+    const accuracy = Math.max(0, 100 * (1 - errorRatio));
+    if (errorRatio <= CURRENT_LEVEL.tolerance) {
+      levelMessage = `Level ${CURRENT_LEVEL.number} Complete! Enclosed ${metrics.area.toFixed(0)} px² (${accuracy.toFixed(1)}% accuracy). Click Reset to retry.`;
+    } else {
+      const hint = metrics.area < targetArea ? "too small" : "too large";
+      levelMessage = `Level ${CURRENT_LEVEL.number}: Area is ${hint} (${accuracy.toFixed(1)}% accuracy). Click Reset and aim for ${targetArea.toLocaleString("en-US")} px².`;
+    }
+  }
+  if (levelGoal) {
+    levelGoal.textContent = levelMessage;
+  }
+
   canvasHint.textContent = isInvalidPath
     ? "Invalid path: self-intersecting edges"
     : metrics
