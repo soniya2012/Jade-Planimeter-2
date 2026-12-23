@@ -1029,6 +1029,79 @@ function findSelfIntersections(vertices, checkClosingEdge) {
   return { badEdges, intersections };
 }
 
+function drawCrackingCounterweights() {
+  if (currentLevelIndex === 0) {
+    return;
+  }
+
+  const count = currentLevelIndex === 1 ? 2 : 3;
+  context.save();
+  for (let i = 0; i < count; i += 1) {
+    const laneX = canvasWidth * (0.28 + i * 0.22);
+    const travel = canvasHeight * 0.24;
+    const baseY = canvasHeight * 0.5;
+    const speed = 1.05 + i * 0.28;
+    const phase = phaseTime * speed + i * 2.1;
+    const cy = baseY + Math.sin(phase) * travel;
+    const w = 44;
+    const h = 34;
+
+    // Guide rail
+    context.strokeStyle = "rgba(92, 82, 62, 0.35)";
+    context.lineWidth = 2;
+    context.setLineDash([4, 4]);
+    context.beginPath();
+    context.moveTo(laneX, baseY - travel - h / 2);
+    context.lineTo(laneX, baseY + travel + h / 2);
+    context.stroke();
+    context.setLineDash([]);
+
+    // Drop shadow
+    context.fillStyle = "rgba(18, 28, 22, 0.28)";
+    context.fillRect(laneX - w / 2 + 3, cy - h / 2 + 4, w, h);
+
+    // Carved stone counterweight block
+    context.fillStyle = "#9b9380";
+    context.fillRect(laneX - w / 2, cy - h / 2, w, h);
+    context.fillStyle = "#b8b09c";
+    context.fillRect(laneX - w / 2 + 3, cy - h / 2 + 3, w - 6, h - 7);
+    context.strokeStyle = "#5c5444";
+    context.lineWidth = 1.5;
+    context.strokeRect(laneX - w / 2, cy - h / 2, w, h);
+
+    // Animated stress cracks
+    const crackIntensity = 0.35 + 0.65 * Math.abs(Math.sin(phase * 1.6));
+    context.strokeStyle = `rgba(42, 34, 24, ${(0.55 + crackIntensity * 0.4).toFixed(2)})`;
+    context.lineWidth = 1.2 + crackIntensity * 0.8;
+    context.beginPath();
+    context.moveTo(laneX - w * 0.28, cy - h * 0.45);
+    context.lineTo(laneX - w * 0.05, cy - h * 0.08);
+    context.lineTo(laneX + w * 0.18, cy + h * 0.12);
+    context.lineTo(laneX + w * 0.32, cy + h * 0.42);
+    context.moveTo(laneX - w * 0.05, cy - h * 0.08);
+    context.lineTo(laneX - w * 0.24, cy + h * 0.28);
+    context.stroke();
+
+    // Subtle amber/jade stress glow inside cracks
+    context.strokeStyle = `rgba(240, 178, 92, ${(crackIntensity * 0.55).toFixed(2)})`;
+    context.lineWidth = 0.9;
+    context.stroke();
+
+    // Falling stone dust particles
+    for (let p = 0; p < 3; p += 1) {
+      const drift = (phaseTime * 28 + p * 17 + i * 11) % 24;
+      const px = laneX + (p - 1) * 10 + Math.sin(phaseTime * 3 + p) * 2;
+      const py = cy + h / 2 + drift;
+      const alpha = (1 - drift / 24) * 0.55;
+      context.fillStyle = `rgba(218, 208, 184, ${alpha.toFixed(2)})`;
+      context.beginPath();
+      context.arc(px, py, 1.5, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+  context.restore();
+}
+
 function drawSpotlightMask() {
   if (canvasWidth < 10 || canvasHeight < 10) {
     return;
@@ -1214,6 +1287,8 @@ function render() {
   if (togglePlanimeter.checked) {
     drawJadePlanimeter();
   }
+
+  drawCrackingCounterweights();
 
   if (toggleSpotlight && toggleSpotlight.checked) {
     drawSpotlightMask();
