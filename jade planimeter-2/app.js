@@ -52,6 +52,136 @@ let durability = MAX_DURABILITY;
 let hitCooldown = 0;
 let damageFlash = 0;
 const keysPressed = new Set();
+const particles = [];
+let audioCtx = null;
+
+function ensureAudioContext() {
+  if (!audioCtx) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+      audioCtx = new AudioCtx();
+    }
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playMechanicalTick(pitch = 520, duration = 0.045) {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(pitch, now);
+  osc.frequency.exponentialRampToValueAtTime(pitch * 0.45, now + duration);
+  gain.gain.setValueAtTime(0.08, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playStoneCrackSound() {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+
+  // Low stone thud
+  const thud = ctx.createOscillator();
+  const thudGain = ctx.createGain();
+  thud.type = "sine";
+  thud.frequency.setValueAtTime(125, now);
+  thud.frequency.exponentialRampToValueAtTime(42, now + 0.18);
+  thudGain.gain.setValueAtTime(0.18, now);
+  thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+  thud.connect(thudGain);
+  thudGain.connect(ctx.destination);
+  thud.start(now);
+  thud.stop(now + 0.2);
+
+  // Filtered noise crunch for stone cracking
+  const bufferSize = Math.floor(ctx.sampleRate * 0.18);
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i += 1) {
+    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+  }
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.setValueAtTime(900, now);
+  filter.Q.setValueAtTime(1.2, now);
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(0.22, now);
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+  noise.connect(filter);
+  filter.connect(noiseGain);
+  noiseGain.connect(ctx.destination);
+  noise.start(now);
+}
+
+function playLevelCompleteChime() {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const notes = [523.25, 659.25, 783.99];
+  notes.forEach((freq, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+    gain.gain.setValueAtTime(0.09, now + idx * 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + idx * 0.08);
+    osc.stop(now + idx * 0.08 + 0.36);
+  });
+}
+
+function spawnParticles(x, y, count = 10, color = "#6bd4a8") {
+  for (let i = 0; i < count; i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 35 + Math.random() * 90;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 15,
+      size: 2 + Math.random() * 2.5,
+      life: 0.45 + Math.random() * 0.35,
+      maxLife: 0.8,
+      color,
+    });
+  }
+}
+
+function updateAndDrawParticles(dt) {
+  context.save();
+  for (let i = particles.length - 1; i >= 0; i -= 1) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 120 * dt;
+    const alpha = Math.max(0, p.life / p.maxLife);
+    context.globalAlpha = alpha;
+    context.fillStyle = p.color;
+    context.beginPath();
+    context.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+}
 
 function formatTimer(totalSeconds) {
   const mins = Math.floor(totalSeconds / 60);
@@ -284,6 +414,8 @@ function drawStoneBalustrade(x1, y1, x2, y2, postSpacing = 38) {
       durability = Math.max(0, durability - 1);
       hitCooldown = 1.1;
       damageFlash = 1;
+      playStoneCrackSound();
+      spawnParticles(tracerPos.x, tracerPos.y, 16, "#c9b898");
     }
   }
   context.restore();
@@ -766,6 +898,8 @@ function drawGridOverlay(cellW, cellH) {
       durability = Math.max(0, durability - 1);
       hitCooldown = 1.1;
       damageFlash = 1;
+      playStoneCrackSound();
+      spawnParticles(tracerPos.x, tracerPos.y, 16, "#c9b898");
     }
   }
   context.restore();
@@ -795,6 +929,8 @@ function drawTerritoryCells(cells) {
       durability = Math.max(0, durability - 1);
       hitCooldown = 1.1;
       damageFlash = 1;
+      playStoneCrackSound();
+      spawnParticles(tracerPos.x, tracerPos.y, 16, "#c9b898");
     }
   }
   context.restore();
@@ -852,6 +988,8 @@ function drawTerritoryBoundary(cells) {
       durability = Math.max(0, durability - 1);
       hitCooldown = 1.1;
       damageFlash = 1;
+      playStoneCrackSound();
+      spawnParticles(tracerPos.x, tracerPos.y, 16, "#c9b898");
     }
   }
   context.restore();
@@ -963,6 +1101,8 @@ function drawJadeTabletNode(x, y, width, height, label) {
       durability = Math.max(0, durability - 1);
       hitCooldown = 1.1;
       damageFlash = 1;
+      playStoneCrackSound();
+      spawnParticles(tracerPos.x, tracerPos.y, 16, "#c9b898");
     }
   }
   context.restore();
@@ -1205,6 +1345,8 @@ function drawCrackingCounterweights() {
       durability = Math.max(0, durability - 1);
       hitCooldown = 1.1;
       damageFlash = 1;
+      playStoneCrackSound();
+      spawnParticles(tracerPos.x, tracerPos.y, 16, "#c9b898");
     }
   }
   context.restore();
@@ -1398,6 +1540,8 @@ function render() {
 
   drawCrackingCounterweights();
 
+  updateAndDrawParticles(0);
+
   if (damageFlash > 0.01) {
     context.save();
     context.strokeStyle = `rgba(181, 59, 53, ${(damageFlash * 0.85).toFixed(2)})`;
@@ -1522,6 +1666,19 @@ function stepAnimation(timestamp) {
   }
   if (damageFlash > 0) {
     damageFlash = Math.max(0, damageFlash - dt * 2.2);
+  }
+  if (particles.length > 0) {
+    for (let i = particles.length - 1; i >= 0; i -= 1) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+      } else {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 120 * dt;
+      }
+    }
   }
 
   // Ambient jade wheel rotation
@@ -1680,10 +1837,11 @@ canvas.addEventListener("click", (event) => {
   }
 
   const bounds = canvas.getBoundingClientRect();
-  points.push({
-    x: event.clientX - bounds.left,
-    y: event.clientY - bounds.top,
-  });
+  const px = event.clientX - bounds.left;
+  const py = event.clientY - bounds.top;
+  points.push({ x: px, y: py });
+  playMechanicalTick(560, 0.04);
+  spawnParticles(px, py, 8, "#4cd9a4");
   if (!timerRunning) {
     timerRunning = true;
     ensureAnimationLoop();
@@ -1715,7 +1873,13 @@ closeButton.addEventListener("click", () => {
     isClosed = true;
     timerRunning = false;
     attempts += 1;
+    playMechanicalTick(420, 0.07);
+    const center = points.reduce((acc, p) => ({ x: acc.x + p.x / points.length, y: acc.y + p.y / points.length }), { x: 0, y: 0 });
+    spawnParticles(center.x, center.y, 14, "#2ee6a6");
     render();
+    if (levelCompleted) {
+      playLevelCompleteChime();
+    }
   }
 });
 
