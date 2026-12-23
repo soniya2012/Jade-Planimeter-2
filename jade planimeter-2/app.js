@@ -7,6 +7,7 @@ const hudTimer = document.querySelector("#hud-timer");
 const hudAttempts = document.querySelector("#hud-attempts");
 const hudDurability = document.querySelector("#hud-durability");
 const levelGoal = document.querySelector("#level-goal");
+const levelEyebrow = document.querySelector("#level-eyebrow");
 const pointCount = document.querySelector("#point-count");
 const cellCount = document.querySelector("#cell-count");
 const canvasHint = document.querySelector("#canvas-hint");
@@ -62,23 +63,29 @@ const LEVELS = [
   {
     number: 1,
     name: "Introductory Terrace",
+    eyebrow: "LEVEL 1 · NO ACTIVE OBSTACLES",
     targetRatio: 0.18,
     tolerance: 0.15,
-    obstacles: [],
+    spotlight: false,
+    counterweights: 0,
   },
   {
     number: 2,
     name: "Courtyard Survey",
+    eyebrow: "LEVEL 2 · SPOTLIGHT & COUNTERWEIGHTS",
     targetRatio: 0.24,
     tolerance: 0.12,
-    obstacles: [],
+    spotlight: true,
+    counterweights: 2,
   },
   {
     number: 3,
     name: "Imperial Precision",
+    eyebrow: "LEVEL 3 · IMPERIAL PRECISION",
     targetRatio: 0.14,
     tolerance: 0.08,
-    obstacles: [],
+    spotlight: true,
+    counterweights: 3,
   },
 ];
 
@@ -1105,11 +1112,10 @@ function findSelfIntersections(vertices, checkClosingEdge) {
 }
 
 function drawCrackingCounterweights() {
-  if (currentLevelIndex === 0) {
+  const count = getCurrentLevel().counterweights || 0;
+  if (count === 0) {
     return;
   }
-
-  const count = currentLevelIndex === 1 ? 2 : 3;
   context.save();
   for (let i = 0; i < count; i += 1) {
     const laneX = canvasWidth * (0.28 + i * 0.22);
@@ -1433,6 +1439,9 @@ function render() {
   } else {
     levelCompleted = false;
   }
+  if (levelEyebrow) {
+    levelEyebrow.textContent = level.eyebrow;
+  }
   if (levelGoal) {
     levelGoal.textContent = levelMessage;
   }
@@ -1696,13 +1705,21 @@ if (nextLevelButton) {
   nextLevelButton.addEventListener("click", () => {
     if (currentLevelIndex < LEVELS.length - 1) {
       currentLevelIndex += 1;
+      const nextLevel = getCurrentLevel();
+      if (toggleSpotlight) {
+        toggleSpotlight.checked = nextLevel.spotlight;
+      }
       points.length = 0;
       isClosed = false;
       levelCompleted = false;
       timerRunning = false;
       elapsedSeconds = 0;
       attempts = 0;
+      durability = MAX_DURABILITY;
+      hitCooldown = 0;
+      damageFlash = 0;
       generateTargetArea();
+      ensureAnimationLoop();
       render();
     }
   });
