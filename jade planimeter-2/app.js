@@ -8,6 +8,7 @@ const canvasCoords = document.querySelector("#canvas-coords");
 const toggleGrid = document.querySelector("#toggle-grid");
 const toggleCells = document.querySelector("#toggle-cells");
 const toggleBoundary = document.querySelector("#toggle-boundary");
+const togglePlanimeter = document.querySelector("#toggle-planimeter");
 const undoButton = document.querySelector("#undo-button");
 const resetButton = document.querySelector("#reset-button");
 const closeButton = document.querySelector("#close-button");
@@ -20,6 +21,10 @@ let isClosed = false;
 let canvasWidth = 0;
 let canvasHeight = 0;
 let hoverCell = null;
+let cursorPos = null;
+let prevTracerPos = null;
+let wheelAngle = 0;
+let elbowWheelAngle = 0;
 
 function polygonArea(vertices) {
   let twiceArea = 0;
@@ -686,6 +691,194 @@ function drawTerritoryBoundary(cells) {
   context.restore();
 }
 
+function drawRotatingWheel(cx, cy, radius, angle) {
+  context.save();
+  context.translate(cx, cy);
+  context.rotate(angle);
+
+  // Soft shadow
+  context.beginPath();
+  context.arc(1.5, 2, radius, 0, Math.PI * 2);
+  context.fillStyle = "rgba(24, 38, 30, 0.25)";
+  context.fill();
+
+  // Outer brass rim
+  context.beginPath();
+  context.arc(0, 0, radius, 0, Math.PI * 2);
+  context.fillStyle = "#c9ab63";
+  context.fill();
+  context.lineWidth = 1.6;
+  context.strokeStyle = "#6e5624";
+  context.stroke();
+
+  // Inner jade disc
+  context.beginPath();
+  context.arc(0, 0, radius * 0.72, 0, Math.PI * 2);
+  context.fillStyle = "#3f7b65";
+  context.fill();
+
+  // Rotating spokes
+  context.strokeStyle = "#f0dca0";
+  context.lineWidth = 1.2;
+  for (let i = 0; i < 6; i += 1) {
+    const spokeAngle = (i * Math.PI) / 3;
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(
+      Math.cos(spokeAngle) * radius * 0.7,
+      Math.sin(spokeAngle) * radius * 0.7
+    );
+    context.stroke();
+  }
+
+  // Hub cap
+  context.beginPath();
+  context.arc(0, 0, radius * 0.24, 0, Math.PI * 2);
+  context.fillStyle = "#e8d294";
+  context.fill();
+  context.strokeStyle = "#5c471d";
+  context.lineWidth = 1;
+  context.stroke();
+  context.restore();
+}
+
+function drawJadeTabletNode(x, y, width, height, label) {
+  context.save();
+  context.translate(x, y);
+
+  // Drop shadow
+  context.fillStyle = "rgba(20, 36, 28, 0.28)";
+  context.beginPath();
+  context.roundRect(-width / 2 + 2.5, -height / 2 + 3.5, width, height, 6);
+  context.fill();
+
+  // Carved jade tablet body
+  context.fillStyle = "#2b5e4c";
+  context.beginPath();
+  context.roundRect(-width / 2, -height / 2, width, height, 6);
+  context.fill();
+
+  // Gold bezel
+  context.strokeStyle = "#d9be76";
+  context.lineWidth = 1.8;
+  context.stroke();
+
+  // Inner celadon face
+  context.fillStyle = "#6b9c87";
+  context.beginPath();
+  context.roundRect(-width / 2 + 4, -height / 2 + 4, width - 8, height - 8, 3);
+  context.fill();
+
+  // Center jewel pin
+  context.beginPath();
+  context.arc(0, 0, 3.5, 0, Math.PI * 2);
+  context.fillStyle = "#f2dfa6";
+  context.fill();
+  context.strokeStyle = "#6e5624";
+  context.lineWidth = 1;
+  context.stroke();
+
+  if (label) {
+    context.fillStyle = "#f6f2e2";
+    context.font = "600 7.5px 'DM Mono', monospace";
+    context.textAlign = "center";
+    context.textBaseline = "top";
+    context.fillText(label, 0, height / 2 + 4);
+  }
+  context.restore();
+}
+
+function drawConnectingArm(x1, y1, x2, y2) {
+  context.save();
+  // Shadow
+  context.strokeStyle = "rgba(20, 34, 26, 0.22)";
+  context.lineWidth = 9;
+  context.lineCap = "round";
+  context.beginPath();
+  context.moveTo(x1 + 2, y1 + 3);
+  context.lineTo(x2 + 2, y2 + 3);
+  context.stroke();
+
+  // Outer brass bar
+  context.strokeStyle = "#c9ab63";
+  context.lineWidth = 7;
+  context.beginPath();
+  context.moveTo(x1, y1);
+  context.lineTo(x2, y2);
+  context.stroke();
+
+  // Inner jade inlay
+  context.strokeStyle = "#2f6b56";
+  context.lineWidth = 3.2;
+  context.beginPath();
+  context.moveTo(x1, y1);
+  context.lineTo(x2, y2);
+  context.stroke();
+
+  // Center highlight line
+  context.strokeStyle = "rgba(242, 224, 168, 0.55)";
+  context.lineWidth = 0.8;
+  context.beginPath();
+  context.moveTo(x1, y1);
+  context.lineTo(x2, y2);
+  context.stroke();
+  context.restore();
+}
+
+function drawJadePlanimeter() {
+  if (canvasWidth < 40 || canvasHeight < 40) {
+    return;
+  }
+
+  // Node 1: Pole anchor tablet
+  const poleX = canvasWidth * 0.14;
+  const poleY = canvasHeight * 0.78;
+
+  // Node 2: Tracer tablet (tracks cursor, or last vertex, or garden center)
+  const target =
+    cursorPos ||
+    (points.length > 0 ? points[points.length - 1] : { x: canvasWidth * 0.5, y: canvasHeight * 0.5 });
+
+  // 2-link inverse kinematics for connecting arms
+  const dx = target.x - poleX;
+  const dy = target.y - poleY;
+  const dist = Math.hypot(dx, dy);
+  const armLen = Math.max(canvasWidth, canvasHeight) * 0.36;
+  const clamped = Math.min(Math.max(dist, 2), armLen * 2 - 2);
+  const baseAngle = Math.atan2(dy, dx);
+  const cosBend = Math.min(1, Math.max(-1, clamped / (2 * armLen)));
+  const bendAngle = Math.acos(cosBend);
+
+  const elbowX = poleX + Math.cos(baseAngle - bendAngle) * armLen;
+  const elbowY = poleY + Math.sin(baseAngle - bendAngle) * armLen;
+
+  const tracerX = poleX + Math.cos(baseAngle) * clamped;
+  const tracerY = poleY + Math.sin(baseAngle) * clamped;
+
+  // Update wheel rotations from motion
+  if (prevTracerPos) {
+    const moveDist = Math.hypot(tracerX - prevTracerPos.x, tracerY - prevTracerPos.y);
+    const moveSign = tracerX >= prevTracerPos.x ? 1 : -1;
+    wheelAngle += moveSign * moveDist * 0.08;
+    elbowWheelAngle += moveDist * 0.04;
+  }
+  prevTracerPos = { x: tracerX, y: tracerY };
+
+  // Draw arms beneath nodes
+  drawConnectingArm(poleX, poleY, elbowX, elbowY);
+  drawConnectingArm(elbowX, elbowY, tracerX, tracerY);
+
+  // Rotating wheels at elbow and tracer arm
+  drawRotatingWheel(elbowX, elbowY, 13, elbowWheelAngle);
+  const midArmX = elbowX + (tracerX - elbowX) * 0.65;
+  const midArmY = elbowY + (tracerY - elbowY) * 0.65;
+  drawRotatingWheel(midArmX, midArmY, 10, wheelAngle);
+
+  // Two jade-tablet nodes
+  drawJadeTabletNode(poleX, poleY, 34, 24, "POLE NODE");
+  drawJadeTabletNode(tracerX, tracerY, 26, 20, "TRACER");
+}
+
 function render() {
   context.clearRect(0, 0, canvasWidth, canvasHeight);
   drawImperialGarden();
@@ -748,6 +941,10 @@ function render() {
     context.restore();
   }
 
+  if (togglePlanimeter.checked) {
+    drawJadePlanimeter();
+  }
+
   pointCount.textContent = String(points.length);
   cellCount.textContent = String(territoryCells.length);
   areaValue.value = isClosed ? polygonArea(points).toFixed(2) : "—";
@@ -768,12 +965,14 @@ canvas.addEventListener("pointermove", (event) => {
   const col = Math.min(GRID_COLS - 1, Math.max(0, Math.floor((x / bounds.width) * GRID_COLS)));
   const row = Math.min(GRID_ROWS - 1, Math.max(0, Math.floor((y / bounds.height) * GRID_ROWS)));
   hoverCell = { col, row };
+  cursorPos = { x, y };
   canvasCoords.textContent = `${columnLabel(col)}${row + 1} · ${Math.round(x)}, ${Math.round(y)}`;
   render();
 });
 
 canvas.addEventListener("pointerleave", () => {
   hoverCell = null;
+  cursorPos = null;
   canvasCoords.textContent = "—";
   render();
 });
@@ -781,6 +980,7 @@ canvas.addEventListener("pointerleave", () => {
 toggleGrid.addEventListener("change", render);
 toggleCells.addEventListener("change", render);
 toggleBoundary.addEventListener("change", render);
+togglePlanimeter.addEventListener("change", render);
 
 canvas.addEventListener("click", (event) => {
   if (isClosed) {
