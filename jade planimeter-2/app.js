@@ -1,6 +1,10 @@
 const canvas = document.querySelector("#plan-canvas");
 const context = canvas.getContext("2d");
 const areaValue = document.querySelector("#area-value");
+const hudTarget = document.querySelector("#hud-target");
+const hudCurrent = document.querySelector("#hud-current");
+const hudTimer = document.querySelector("#hud-timer");
+const hudAttempts = document.querySelector("#hud-attempts");
 const pointCount = document.querySelector("#point-count");
 const cellCount = document.querySelector("#cell-count");
 const canvasHint = document.querySelector("#canvas-hint");
@@ -31,7 +35,23 @@ let manualWheelVelocity = 0;
 let boundaryParam = 0;
 let animationFrameId = null;
 let lastFrameTime = 0;
+let targetArea = 0;
+let attempts = 0;
+let timerRunning = false;
+let elapsedSeconds = 0;
 const keysPressed = new Set();
+
+function formatTimer(totalSeconds) {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = Math.floor(totalSeconds % 60);
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function generateTargetArea() {
+  const approxCanvasArea = Math.max(120000, canvasWidth * canvasHeight || 400000);
+  targetArea = Math.round((approxCanvasArea * (0.12 + Math.random() * 0.18)) / 500) * 500;
+  hudTarget.value = targetArea.toLocaleString("en-US");
+}
 
 function shoelaceMetrics(vertices) {
   if (vertices.length < 3) {
@@ -1092,7 +1112,14 @@ function render() {
   cellCount.textContent = metrics
     ? `${territoryCells.length} (${exactCellCount.toFixed(2)} exact)`
     : String(territoryCells.length);
-  areaValue.value = metrics ? metrics.area.toFixed(2) : "—";
+  const formattedArea = metrics ? metrics.area.toFixed(2) : "—";
+  areaValue.value = formattedArea;
+  hudCurrent.value = formattedArea;
+  hudTimer.value = formatTimer(elapsedSeconds);
+  hudAttempts.value = String(attempts);
+  if (!targetArea) {
+    generateTargetArea();
+  }
   canvasHint.textContent = isInvalidPath
     ? "Invalid path: self-intersecting edges"
     : metrics
@@ -1139,6 +1166,10 @@ function stepAnimation(timestamp) {
   const dt = lastFrameTime ? Math.min(0.05, (timestamp - lastFrameTime) / 1000) : 0.016;
   lastFrameTime = timestamp;
   phaseTime += dt;
+
+  if (timerRunning && !isClosed) {
+    elapsedSeconds += dt;
+  }
 
   // Ambient jade wheel rotation
   if (togglePlanimeter.checked) {
@@ -1292,6 +1323,10 @@ canvas.addEventListener("click", (event) => {
     x: event.clientX - bounds.left,
     y: event.clientY - bounds.top,
   });
+  if (!timerRunning) {
+    timerRunning = true;
+    ensureAnimationLoop();
+  }
   render();
 });
 
@@ -1305,12 +1340,17 @@ undoButton.addEventListener("click", () => {
 resetButton.addEventListener("click", () => {
   points.length = 0;
   isClosed = false;
+  timerRunning = false;
+  elapsedSeconds = 0;
+  generateTargetArea();
   render();
 });
 
 closeButton.addEventListener("click", () => {
   if (points.length >= 3) {
     isClosed = true;
+    timerRunning = false;
+    attempts += 1;
     render();
   }
 });
