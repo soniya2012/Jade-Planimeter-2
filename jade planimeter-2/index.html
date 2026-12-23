@@ -37,10 +37,19 @@
             Your browser does not support the HTML canvas element.
           </canvas>
           <div class="canvas-hint" id="canvas-hint">Click to trace a garden area</div>
+          <div class="canvas-coords" id="canvas-coords" aria-live="polite">—</div>
         </div>
 
         <div class="toolbar">
-          <p class="point-count"><span id="point-count">0</span> points</p>
+          <div class="toolbar-meta">
+            <p class="point-count"><span id="point-count">0</span> points</p>
+            <p class="cell-count"><span id="cell-count">0</span> cells</p>
+            <div class="layer-toggles" role="group" aria-label="Overlay layers">
+              <label class="toggle"><input type="checkbox" id="toggle-grid" checked> Grid</label>
+              <label class="toggle"><input type="checkbox" id="toggle-cells" checked> Cells</label>
+              <label class="toggle"><input type="checkbox" id="toggle-boundary" checked> Boundary</label>
+            </div>
+          </div>
           <div class="toolbar-actions">
             <button class="button button-secondary" id="undo-button" type="button" disabled>Undo point</button>
             <button class="button button-secondary" id="reset-button" type="button" disabled>Reset</button>

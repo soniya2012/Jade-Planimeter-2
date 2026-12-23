@@ -178,16 +178,64 @@ canvas {
   pointer-events: none;
 }
 
+.canvas-coords {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  padding: 6px 10px;
+  border: 1px solid #e5eae2;
+  border-radius: 5px;
+  background: rgb(251 252 249 / 92%);
+  color: #496052;
+  font-family: "DM Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  pointer-events: none;
+}
+
 .toolbar {
   min-height: 72px;
   gap: 16px;
 }
 
-.point-count {
+.toolbar-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.point-count,
+.cell-count {
   margin: 0;
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+.layer-toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #496052;
+  font-family: "DM Mono", monospace;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle input {
+  accent-color: var(--green);
+  cursor: pointer;
 }
 
 .toolbar-actions {
