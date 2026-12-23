@@ -32,14 +32,29 @@ let animationFrameId = null;
 let lastFrameTime = 0;
 const keysPressed = new Set();
 
-function polygonArea(vertices) {
-  let twiceArea = 0;
+function shoelaceMetrics(vertices) {
+  if (vertices.length < 3) {
+    return { area: 0, signedArea: 0, orientation: "—", perimeter: 0 };
+  }
+  let twiceSignedArea = 0;
+  let perimeter = 0;
   for (let index = 0; index < vertices.length; index += 1) {
     const current = vertices[index];
     const next = vertices[(index + 1) % vertices.length];
-    twiceArea += current.x * next.y - next.x * current.y;
+    twiceSignedArea += current.x * next.y - next.x * current.y;
+    perimeter += Math.hypot(next.x - current.x, next.y - current.y);
   }
-  return Math.abs(twiceArea) / 2;
+  const signedArea = twiceSignedArea / 2;
+  return {
+    area: Math.abs(signedArea),
+    signedArea,
+    orientation: signedArea >= 0 ? "CW" : "CCW",
+    perimeter,
+  };
+}
+
+function polygonArea(vertices) {
+  return shoelaceMetrics(vertices).area;
 }
 
 function resizeCanvas() {
@@ -1062,13 +1077,19 @@ function render() {
     drawJadePlanimeter();
   }
 
+  const metrics = isClosed && !isInvalidPath ? shoelaceMetrics(points) : null;
+  const cellArea = cellW * cellH;
+  const exactCellCount = metrics && cellArea > 0 ? metrics.area / cellArea : 0;
+
   pointCount.textContent = String(points.length);
-  cellCount.textContent = String(territoryCells.length);
-  areaValue.value = isClosed && !isInvalidPath ? polygonArea(points).toFixed(2) : "—";
+  cellCount.textContent = metrics
+    ? `${territoryCells.length} (${exactCellCount.toFixed(2)} exact)`
+    : String(territoryCells.length);
+  areaValue.value = metrics ? metrics.area.toFixed(2) : "—";
   canvasHint.textContent = isInvalidPath
     ? "Invalid path: self-intersecting edges"
-    : isClosed
-      ? "Shape closed"
+    : metrics
+      ? `Closed (${metrics.orientation}) · ${metrics.perimeter.toFixed(0)} px perimeter`
       : points.length > 0
         ? "Add points, then close the shape"
         : "Click to trace a garden area";
